@@ -1,7 +1,7 @@
 ---
 name: Desired state
 description: Apply template sensor helpers to matching lights and switches
-version: "1a22a93"
+version: "8c10bf3"
 slug: hass-addon-desired-state
 image: ghcr.io/kellerza/hass-addon-desired-state
 url: https://github.com/kellerza/hass-addons
