@@ -23,6 +23,14 @@ hooks = [
     priority = 10
   },
   {
+    id = "cp-readme-desired-state",
+    name = "Copy README.md to DOCS.md",
+    entry = "cp hass-addon-desired-state/README.md hass-addon-desired-state/DOCS.md",
+    language = "system",
+    pass_filenames = false,
+    priority = 10
+  },
+  {
     id = "cp-readme",
     name = "Copy README.md to DOCS.md",
     entry = "cp hass-addon-control-group/README.md hass-addon-control-group/DOCS.md",
@@ -73,7 +81,7 @@ hooks = [
   {
     id = "codespell",
     name = "codespell",
-    entry = "uv run codespell --toml pyproject.toml src README.md scripts .github .cursor/rules hass-addon-control-group hass-addon-esp hass-addon-git-push hass-addon-mbusd hass-addon-qsusb64 hass-addon-sma-em-edge hass-addon-sunsynk-edge hass-addon-sunsynk-multi",
+    entry = "uv run codespell --toml pyproject.toml src README.md scripts .github .cursor/rules hass-addon-control-group hass-addon-desired-state hass-addon-esp hass-addon-git-push hass-addon-mbusd hass-addon-qsusb64 hass-addon-sma-em-edge hass-addon-sunsynk-edge hass-addon-sunsynk-multi",
     language = "system",
     pass_filenames = false,
     priority = 40

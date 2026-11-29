@@ -1,6 +1,6 @@
 """Test the control group add-on.
 
-uv run python -m ha_addon_control_group.test
+uv run python -m ha_addon_desired_state.test
 """
 
 import asyncio

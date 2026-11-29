@@ -11,6 +11,9 @@ from ha_addon.ha_api.types import HAState
 
 _LOG = logging.getLogger(__name__)
 
+# Home Assistant label ids (not display names).
+DISCOVERY_LABELS = frozenset({"desired_state", "control_group"})
+
 
 @dataclass
 class ControlGroupOptions:
@@ -33,7 +36,7 @@ class ControlGroupOptions:
 async def discover_control_groups(
     api: HaAllApis[Any],
     *,
-    tag: str = "control_group",
+    tags: frozenset[str] = DISCOVERY_LABELS,
 ) -> list[ControlGroupOptions]:
     """Discover control groups from tagged template sensor helpers."""
     await api.connect_rest_ws()
@@ -54,12 +57,15 @@ async def discover_control_groups(
         for r in registry
         if r.entity_id.startswith("sensor.")
         and (r.platform == "template")
-        and tag in r.labels
+        and any(label in tags for label in r.labels)
     }
     state_map = {s.entity_id: s for s in states if isinstance(s.entity_id, str)}
 
     if not registry_map:
-        _LOG.warning("No tagged template sensor helpers found for tag '%s'.", tag)
+        _LOG.warning(
+            "No tagged template sensor helpers found for labels %s.",
+            sorted(tags),
+        )
 
     groups: list[ControlGroupOptions] = []
     for eid, reg in registry_map.items():
@@ -67,10 +73,9 @@ async def discover_control_groups(
         if state is None:
             detail = "disabled" if reg.disabled_by else "no state in Home Assistant"
             _LOG.warning(
-                "Skipping helper '%s' (%s); re-enable the entity or remove the '%s' label.",
+                "Skipping helper '%s' (%s); re-enable the entity or remove the label.",
                 eid,
                 detail,
-                tag,
             )
             continue
         group = _to_group(state)
@@ -89,9 +94,9 @@ async def discover_control_groups(
         groups.append(group)
 
     _LOG.info(
-        "Loaded %d control groups from HA template helpers tagged '%s'.",
+        "Loaded %d control groups from HA template helpers (labels %s).",
         len(groups),
-        tag,
+        sorted(tags),
     )
     return groups
 

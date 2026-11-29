@@ -1,0 +1,24 @@
+configuration:
+  NAME:
+    name: Instance name
+    description: Name for this add-on instance (default main).
+  HA_PREFIX:
+    name: Entity prefix
+    description: Prefix for entities created by this add-on (default cgroup).
+  HA_API_URL:
+    name: Home Assistant URL
+    description: REST API URL when not running on Home Assistant OS.
+  HA_API_TOKEN:
+    name: Long-lived access token
+    description: Token for the REST and WebSocket API.
+  MQTT_HOST:
+    name: MQTT broker host
+  MQTT_PORT:
+    name: MQTT broker port
+  MQTT_USERNAME:
+    name: MQTT username
+  MQTT_PASSWORD:
+    name: MQTT password
+  DEBUG:
+    name: Debug log level
+    description: 0–5; higher is more verbose.

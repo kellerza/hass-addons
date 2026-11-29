@@ -7,7 +7,7 @@ from mqtt_entity.options import MQTTOptions
 from mqtt_entity.utils import slug
 
 from ha_addon.all_apis import HaAllApis
-from ha_addon_control_group.options_discover import ControlGroupOptions
+from ha_addon_desired_state.options_discover import ControlGroupOptions
 
 from .options_discover import discover_control_groups
 

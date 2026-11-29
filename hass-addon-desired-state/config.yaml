@@ -1,0 +1,35 @@
+---
+name: Desired state
+description: Apply template sensor helpers to matching lights and switches
+version: "1a22a93"
+slug: hass-addon-desired-state
+image: ghcr.io/kellerza/hass-addon-desired-state
+url: https://github.com/kellerza/hass-addons
+services: ["mqtt:need"]
+hassio_api: true
+hassio_role: homeassistant
+homeassistant_api: true
+init: false
+#apparmor: true
+arch:
+  - aarch64
+  - amd64
+map:
+  - app_config:rw # as /config folder
+  - homeassistant_config:rw # as /homeassistant
+options:
+  NAME: main
+schema:
+  NAME: str
+
+  HA_PREFIX: str?
+
+  HA_API_URL: str?
+  HA_API_TOKEN: str?
+
+  MQTT_HOST: str?
+  MQTT_PORT: port?
+  MQTT_USERNAME: str?
+  MQTT_PASSWORD: password?
+
+  DEBUG: int(0,5)?

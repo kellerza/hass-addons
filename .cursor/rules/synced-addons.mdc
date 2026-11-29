@@ -30,7 +30,9 @@ change belongs in the upstream repo (or in `sync-remotes.yml` if the sync logic 
 
 Manual work is welcome on the repo's own add-ons and their Python:
 
-- **`hass-addon-control-group/`** + **`src/ha_addon_control_group/`**
+- **`hass-addon-desired-state/`** + **`src/ha_addon_desired_state/`**
+- **`hass-addon-control-group/`** — deprecated (same Python package; do not extend except
+  deprecation fixes)
 - **`hass-addon-esp/`** + **`src/ha_addon_esp/`**
 - **`hass-addon-qsusb64/`** + **`src/ha_addon_qsusb64/`**
 - **`hass-addon-git-push/`** (shell/Docker only)

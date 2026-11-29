@@ -1,5 +1,8 @@
 # Control group add-on
 
+**Deprecated.** Install the [Desired state](../hass-addon-desired-state/README.md) add-on instead.
+Existing installs keep working; helpers labelled **control group** are still discovered.
+
 The control group add-on allows you to control the state of entities (e.g. lights and switches),
 based on the result of a template, or **template sensor** helper.
 
@@ -242,27 +245,28 @@ Or combine with darkness and motion:
 {{ iif(dark and gate, 100, 0) }}
 ```
 
-#### Ignore ESPHome reconnect false triggers
+#### Device reconnects
 
-When an ESPHome device reconnects, every entity on that device gets a fresh `last_changed` even if
-nothing physically changed. If you treat a switch's `last_changed` as a button press, also require
-the device status entity to be older than the switch change:
+A node that drops off the API rewrites `last_changed` on its entities, so a timeout that only
+watches that timestamp treats the reconnect as a real press. Pair the watched entity with the device
+status sensor. Count the change only when the status last changed at least 30 seconds earlier:
 
 ```jinja
 {%- set n = as_timestamp(now()) -%}
 {%- set btntv = int(n-(as_timestamp(states.binary_sensor.tv_switch_1.last_changed) or n)) -%}
 {%- set tvstatus = int(n-(as_timestamp(states.binary_sensor.tv_status.last_changed) or n)) -%}
-{%- set dark = is_state("binary_sensor.day", "off") -%}
 
-{%- if dark and btntv < 300 and tvstatus > (btntv + 30) -%}
-  on,BTNTV,btntv={{ btntv }},tvstatus={{ tvstatus }}
+{%- if btntv<300 and tvstatus>(btntv+30) -%}
+  on,BTNTV
 {%- else -%}
   off
 {%- endif -%}
 ```
 
-On reconnect, `tvstatus ≈ btntv`, so the condition fails. A real switch press while the device has
-been online keeps `tvstatus` large and still fires.
+`tvstatus>(btntv+30)` fails when both timestamps move together. A real press while the device has
+been online keeps `tvstatus` large and still fires. The same check on a garage wall switch uses
+`binary_sensor.garage0_status` beside `binary_sensor.garage0_switch_1`. Alarm zones stay on
+`last_changed` alone; they live on the alarm panel.
 
 ## Full Examples
 

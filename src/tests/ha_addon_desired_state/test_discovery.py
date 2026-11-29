@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 import pytest
 
 from ha_addon.ha_api.types import HAEntity, HAState
-from ha_addon_control_group.options_discover import discover_control_groups
+from ha_addon_desired_state.options_discover import discover_control_groups
 
 
 @dataclass
@@ -68,3 +68,36 @@ async def test_discovery_skips_disabled_helper_without_state() -> None:
     groups = await discover_control_groups(api)  # type: ignore[arg-type]
 
     assert groups == []
+
+
+@pytest.mark.asyncio
+async def test_discovery_accepts_desired_state_label() -> None:
+    """Helpers labelled desired_state are discovered like control_group."""
+    api = FakeApi(
+        rest=FakeRest(
+            states=[
+                HAState(
+                    entity_id="sensor.porch_light_state",
+                    state="off",
+                    attributes={"friendly_name": "Porch"},
+                )
+            ]
+        ),
+        ws=FakeWs(
+            registry=[
+                HAEntity(
+                    entity_id="sensor.porch_light_state",
+                    platform="template",
+                    area_id="",
+                    labels=["desired_state"],
+                    config_entry_id="entry-1",
+                )
+            ]
+        ),
+    )
+
+    groups = await discover_control_groups(api)  # type: ignore[arg-type]
+
+    assert len(groups) == 1
+    assert groups[0].id == "porch_light_state"
+    assert groups[0].entities == ["light.porch_light"]

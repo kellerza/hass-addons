@@ -1,0 +1,5 @@
+#!/command/with-contenv bashio
+# shellcheck shell=bash
+
+bashio::log.info "Starting the Desired state add-on"
+uv run --no-sync python -m ha_addon_desired_state

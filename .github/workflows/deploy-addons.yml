@@ -1,4 +1,4 @@
-name: Deploy addons [cgroup, qsusb64, esp]
+name: Deploy addons [desired_state, cgroup, qsusb64, esp]
 
 on:
   workflow_run:
@@ -27,11 +27,18 @@ jobs:
         uses: tj-actions/changed-files@v47
         with:
           files_yaml: |
+            desired_state:
+              #- ".github/workflows/deploy-addons.yml"
+              - ".github/workflows/deployer2.yml"
+              - "hass-addon-desired-state/**"
+              - "src/ha_addon_desired_state/**"
+              - "src/ha_addon/**"
+              - "pyproject.toml"
             cgroup:
               #- ".github/workflows/deploy-addons.yml"
               - ".github/workflows/deployer2.yml"
               - "hass-addon-control-group/**"
-              - "src/ha_addon_control_group/**"
+              - "src/ha_addon_desired_state/**"
               - "src/ha_addon/**"
               - "pyproject.toml"
             qsusb64:
@@ -50,6 +57,8 @@ jobs:
               - "pyproject.toml"
       - name: Summary changed files
         run: |
+          echo "Changed files for desired_state:" >> $GITHUB_STEP_SUMMARY
+          echo "${{ steps.changed.outputs.desired_state_any_changed }}" >> $GITHUB_STEP_SUMMARY
           echo "Changed files for cgroup:" >> $GITHUB_STEP_SUMMARY
           echo "${{ steps.changed.outputs.cgroup_any_changed }}" >> $GITHUB_STEP_SUMMARY
           echo "Changed files for qsusb64:" >> $GITHUB_STEP_SUMMARY
@@ -59,8 +68,23 @@ jobs:
 
     outputs:
       changed_esp: ${{ steps.changed.outputs.esp_any_changed }}
+      changed_desired_state: ${{ steps.changed.outputs.desired_state_any_changed }}
       changed_cgroup: ${{ steps.changed.outputs.cgroup_any_changed }}
       changed_qsusb64: ${{ steps.changed.outputs.qsusb64_any_changed }}
+
+  deploy_desired_state:
+    needs: [check]
+    if: needs.check.outputs.changed_desired_state == 'true'
+    uses: kellerza/hass-addons/.github/workflows/deployer2.yml@main
+    secrets: inherit
+    with:
+      app-stable: hass-addon-desired-state
+      app-edge: hass-addon-desired-state
+      publish: true
+    permissions:
+      contents: write
+      id-token: write
+      packages: write
 
   deploy_cgroup:
     needs: [check]

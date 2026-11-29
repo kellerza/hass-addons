@@ -27,7 +27,7 @@ As a starting point you can copy the config under the **options:** key from
 [config.yaml](./hass-addon-qsusb64/config.yaml)
 
 ```bash
-uv run -m ha_addon_control_group
+uv run -m ha_addon_desired_state
 ```
 
 ## Monitor logs from ssh
