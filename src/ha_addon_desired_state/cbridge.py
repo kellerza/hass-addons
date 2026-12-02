@@ -13,11 +13,25 @@ from mqtt_entity.utils import slug
 from ha_addon.helpers import onoff
 
 from .options import API
-from .options_discover import ControlGroupOptions
+from .options_discover import (
+    ControlGroupOptions,
+    groups_digest,
+    log_groups_table,
+)
 from .options_file import OPT_FILE, FileGroupOption
 
 _LOG = logging.getLogger(__name__)
 ACHANGE = asyncio.Event()
+SCAN_INTERVAL_S = 3600
+
+
+def _watched_entity_ids(cgs: list[CGroupBridge]) -> set[str]:
+    """Entity ids used for state trigger subscriptions."""
+    ids: set[str] = set()
+    for cg in cgs:
+        ids.update(cg.opt.entities)
+        ids.add(cg.opt.src_entity)
+    return ids
 
 
 @dataclass
@@ -25,6 +39,9 @@ class AddonState:
     """Main addon state."""
 
     cgs: list[CGroupBridge] = field(default_factory=list)
+    groups_digest: str = ""
+    trigger_sub_id: int | None = None
+    mqtt_ready: bool = False
 
     dev: MQTTDevice = field(init=False)
     debug_sensor: MQTTSensorEntity = field(init=False)
@@ -66,20 +83,62 @@ class AddonState:
             # Retain so HA keeps the mode across rediscovery / HA restarts
             # (non-retained publishes leave the select as "unknown").
             await cg.mode_entity.send_state(API.mqtt, cg.mode, retain=True)
+        self.mqtt_ready = True
 
-    async def websocket_on_connect(self) -> None:
-        """Render template on websocket.
+    async def apply_discovered_groups(self, groups: list[ControlGroupOptions]) -> None:
+        """Log and hot-apply when discovered helpers or targets change."""
+        digest = groups_digest(groups)
+        if digest == self.groups_digest:
+            return
+        log_groups_table(groups, digest)
+        self.groups_digest = digest
 
-        Repeat after a re-connect.
+        old_by_id = {cg.opt.id: cg for cg in self.cgs}
+        new_by_id = {g.id: g for g in groups}
+        membership_changed = set(old_by_id) != set(new_by_id)
+        watched_before = _watched_entity_ids(self.cgs)
+
+        for gid, opt in new_by_id.items():
+            if cg := old_by_id.get(gid):
+                cg.opt = opt
+
+        for gid, opt in new_by_id.items():
+            if gid in old_by_id:
+                continue
+            cg = CGroupBridge(opt=opt)
+            self.cgs.append(cg)
+            if self.mqtt_ready:
+                cg.register_mqtt(self.dev)
+                await cg.mode_entity.send_state(API.mqtt, cg.mode, retain=True)
+                await cg.render_template()
+
+        for gid in set(old_by_id) - set(new_by_id):
+            if self.mqtt_ready and gid in self.dev.components:
+                del self.dev.components[gid]
+        self.cgs = [cg for cg in self.cgs if cg.opt.id in new_by_id]
+        self.cgs.sort(key=lambda cg: cg.opt.id)
+
+        watched_after = _watched_entity_ids(self.cgs)
+        if membership_changed and self.mqtt_ready:
+            await API.mqtt.publish_discovery_info()
+
+        if watched_before != watched_after or membership_changed:
+            await self.websocket_on_connect()
+
+    async def websocket_on_connect(self, *, ws_reconnect: bool = False) -> None:
+        """Subscribe to helper and target state changes.
+
+        Repeat after a re-connect or when the watched entity set changes.
         """
+        if not ws_reconnect and self.trigger_sub_id is not None:
+            await API.ws.unsubscribe_events(self.trigger_sub_id)
+            self.trigger_sub_id = None
+
         for cg in self.cgs:
             await cg.register_ws()
 
-        entities = list[str]()
-        for cg in self.cgs:
-            entities.extend(cg.opt.entities)
-            entities.append(cg.opt.src_entity)
-        triggers = [{"platform": "state", "entity_id": e} for e in set(entities)]
+        entities = _watched_entity_ids(self.cgs)
+        triggers = [{"platform": "state", "entity_id": e} for e in sorted(entities)]
 
         async def _cb(msg: dict[str, Any]) -> None:
             eid = msg["variables"]["trigger"]["entity_id"]
@@ -97,7 +156,9 @@ class AddonState:
                     _LOG.info("CG %s: Reset %s to %s", cg.opt.id, eid, cg.state)
                     await API.rest.set_entity_state(eid, cg.state)
 
-        await API.ws.subscribe_triggers(trigger=triggers, callback=_cb)
+        self.trigger_sub_id = await API.ws.subscribe_triggers(
+            trigger=triggers, callback=_cb
+        )
 
     async def run_loop(self) -> None:
         """Run the main loop."""

@@ -387,7 +387,7 @@ class HaWebsocketApi(HaWebsocketBase):
             return []
 
         payload = res.get("result", [])
-        _LOG.info(payload[0])
+        _LOG.debug("%s", payload[0] if payload else payload)
         if not isinstance(payload, list):
             return []
         return CONVERTER.structure(payload, list[HAEntity])

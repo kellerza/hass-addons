@@ -99,7 +99,8 @@ The **Mode selector** is a select entity that allows you to override the templat
 mode of operation. It is automatically created by the addon. It has the following options:
 
 - *Enabled*, the state of the controlled entity will be controlled by the template sensor helper.
-- *Disabled*, desired-state sync is off and the controlled entity is not changed by the add-on.
+- *Disabled*, the control group will be disabled and the state of the controlled entity will not be
+  changed by the addon.
 - *On* / *Off*, the state of the controlled entity will be forced to on or off, regardless of the
   template sensor helper's state.
 

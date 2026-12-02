@@ -22,6 +22,7 @@ dependencies = [
   "colorlog",
   "icecream",
   "mqtt-entity[options]>=1.2.8",
+  "prettytable>=3.19",
 ]
 optional-dependencies.hidapi = [ "hidapi==0.15" ]
 

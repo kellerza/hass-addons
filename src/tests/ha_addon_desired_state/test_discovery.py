@@ -7,7 +7,11 @@ from dataclasses import dataclass, field
 import pytest
 
 from ha_addon.ha_api.types import HAEntity, HAState
-from ha_addon_desired_state.options_discover import discover_control_groups
+from ha_addon_desired_state.options_discover import (
+    ControlGroupOptions,
+    discover_control_groups,
+    groups_digest,
+)
 
 
 @dataclass
@@ -101,3 +105,65 @@ async def test_discovery_accepts_desired_state_label() -> None:
     assert len(groups) == 1
     assert groups[0].id == "porch_light_state"
     assert groups[0].entities == ["light.porch_light"]
+
+
+def test_groups_digest_stable_across_order() -> None:
+    """Digest ignores group list order."""
+    a = ControlGroupOptions(
+        id="a",
+        src_entity="sensor.a_state",
+        entities=["light.a"],
+    )
+    b = ControlGroupOptions(
+        id="b",
+        src_entity="sensor.b_state",
+        entities=["light.b"],
+    )
+    assert groups_digest([a, b]) == groups_digest([b, a])
+
+
+def test_groups_digest_changes_with_targets() -> None:
+    """Target entity changes alter the digest."""
+    base = ControlGroupOptions(
+        id="porch",
+        src_entity="sensor.porch_light_state",
+        entities=["light.porch_light"],
+    )
+    other = ControlGroupOptions(
+        id="porch",
+        src_entity="sensor.porch_light_state",
+        entities=["light.other"],
+    )
+    assert groups_digest([base]) != groups_digest([other])
+
+
+def test_groups_digest_ignores_template() -> None:
+    """Template text is not part of the discovery fingerprint."""
+    low = ControlGroupOptions(
+        id="porch",
+        src_entity="sensor.porch_light_state",
+        entities=["light.porch_light"],
+        template="{{ states('sensor.porch_light_state') }}",
+    )
+    high = ControlGroupOptions(
+        id="porch",
+        src_entity="sensor.porch_light_state",
+        entities=["light.porch_light"],
+        template="{% if true %}on{% endif %}",
+    )
+    assert groups_digest([low]) == groups_digest([high])
+
+
+def test_groups_digest_changes_with_membership() -> None:
+    """Adding or removing a group changes the digest."""
+    one = ControlGroupOptions(
+        id="a",
+        src_entity="sensor.a_state",
+        entities=["light.a"],
+    )
+    two = ControlGroupOptions(
+        id="b",
+        src_entity="sensor.b_state",
+        entities=["light.b"],
+    )
+    assert groups_digest([one]) != groups_digest([one, two])

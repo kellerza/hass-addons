@@ -3,9 +3,11 @@
 import asyncio
 import logging
 import sys
+import time
 
-from .cbridge import STATE, CGroupBridge
+from .cbridge import SCAN_INTERVAL_S, STATE, CGroupBridge
 from .options import API, Options
+from .options_discover import groups_digest, log_groups_table
 from .options_file import OPT_FILE
 
 _LOG = logging.getLogger(__name__)
@@ -16,6 +18,8 @@ async def main_loop() -> int:
     API.opt = Options()
     await API.opt.init_addon()
     await API.opt.discover_groups()
+    STATE.groups_digest = groups_digest(API.opt.groups)
+    log_groups_table(API.opt.groups, STATE.groups_digest)
 
     OPT_FILE.load_file()
 
@@ -28,6 +32,7 @@ async def main_loop() -> int:
 
     await STATE.connect_mqtt()
 
+    last_scan = time.monotonic()
     try:
         while True:
             try:
@@ -36,8 +41,15 @@ async def main_loop() -> int:
                 if not API.ws.connected:
                     await asyncio.sleep(2)
                     _LOG.info("Websocket not connected, reconnecting...")
+                    STATE.trigger_sub_id = None
                     await API.connect_rest_ws()
-                    await STATE.websocket_on_connect()
+                    await STATE.websocket_on_connect(ws_reconnect=True)
+
+                now = time.monotonic()
+                if now - last_scan >= SCAN_INTERVAL_S:
+                    last_scan = now
+                    await API.opt.discover_groups()
+                    await STATE.apply_discovered_groups(API.opt.groups)
 
                 await STATE.run_loop()
 

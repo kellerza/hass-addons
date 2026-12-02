@@ -1,10 +1,13 @@
 """Control group discovery from Home Assistant helper metadata."""
 
+import hashlib
+import json
 import logging
 from dataclasses import dataclass, field
 from typing import Any
 
 from mqtt_entity.utils import slug
+from prettytable import PrettyTable
 
 from ha_addon.all_apis import HaAllApis
 from ha_addon.ha_api.types import HAState
@@ -82,9 +85,6 @@ async def discover_control_groups(
         if not group:
             _LOG.warning("Skipping helper with invalid entity id: %s", eid)
             continue
-        _LOG.warning("Getting template for config entry %s", reg.config_entry_id)
-        group.template = await api.rest.get_config_entry_template(reg.config_entry_id)
-        _LOG.info(group.template)
 
         if not group.entities:
             _LOG.warning(
@@ -138,3 +138,27 @@ def _to_group(state: HAState) -> ControlGroupOptions | None:
         template="{{ states('" + state.entity_id + "') }}",
         # call_script=call_script,
     )
+
+
+def groups_digest(groups: list[ControlGroupOptions]) -> str:
+    """Stable hash of helper ids, sources, and target entities."""
+    payload = [
+        {
+            "id": g.id,
+            "src_entity": g.src_entity,
+            "entities": sorted(g.entities),
+        }
+        for g in sorted(groups, key=lambda x: x.id)
+    ]
+    raw = json.dumps(payload, separators=(",", ":"), sort_keys=True)
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def log_groups_table(groups: list[ControlGroupOptions], digest: str) -> None:
+    """Log discovered helpers and targets as a table."""
+    table = PrettyTable()
+    table.field_names = ("id", "source", "targets")
+    table.align = "l"
+    for g in sorted(groups, key=lambda x: x.id):
+        table.add_row([g.id, g.src_entity, ",".join(g.entities)])
+    _LOG.info("Control groups digest=%s\n%s", digest[:12], table.get_string())
