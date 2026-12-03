@@ -69,9 +69,10 @@ async def test_discovery_skips_disabled_helper_without_state() -> None:
         ),
     )
 
-    groups = await discover_control_groups(api)  # type: ignore[arg-type]
+    found = await discover_control_groups(api)  # type: ignore[arg-type]
 
-    assert groups == []
+    assert found.groups == []
+    assert found.uncontrolled_helpers == []
 
 
 @pytest.mark.asyncio
@@ -84,7 +85,8 @@ async def test_discovery_accepts_desired_state_label() -> None:
                     entity_id="sensor.porch_light_state",
                     state="off",
                     attributes={"friendly_name": "Porch"},
-                )
+                ),
+                HAState(entity_id="light.porch_light", state="off"),
             ]
         ),
         ws=FakeWs(
@@ -100,11 +102,67 @@ async def test_discovery_accepts_desired_state_label() -> None:
         ),
     )
 
-    groups = await discover_control_groups(api)  # type: ignore[arg-type]
+    found = await discover_control_groups(api)  # type: ignore[arg-type]
 
-    assert len(groups) == 1
-    assert groups[0].id == "porch_light_state"
-    assert groups[0].entities == ["light.porch_light"]
+    assert len(found.groups) == 1
+    assert found.groups[0].id == "porch_light_state"
+    assert found.groups[0].entities == ["light.porch_light"]
+    assert found.uncontrolled_helpers == []
+
+
+@pytest.mark.asyncio
+async def test_discovery_lists_uncontrolled_helper_without_targets() -> None:
+    """Tagged helper with no matching light/switch is reported as uncontrolled."""
+    api = FakeApi(
+        rest=FakeRest(
+            states=[
+                HAState(entity_id="sensor.orphan_state", state="on"),
+            ]
+        ),
+        ws=FakeWs(
+            registry=[
+                HAEntity(
+                    entity_id="sensor.orphan_state",
+                    platform="template",
+                    area_id="",
+                    labels=["desired_state"],
+                )
+            ]
+        ),
+    )
+
+    found = await discover_control_groups(api)  # type: ignore[arg-type]
+
+    assert found.groups == []
+    assert found.uncontrolled_helpers == ["sensor.orphan_state"]
+
+
+@pytest.mark.asyncio
+async def test_discovery_resolves_both_light_and_switch() -> None:
+    """When both domains exist, both are controlled targets."""
+    api = FakeApi(
+        rest=FakeRest(
+            states=[
+                HAState(entity_id="sensor.dual_state", state="on"),
+                HAState(entity_id="light.dual", state="off"),
+                HAState(entity_id="switch.dual", state="on"),
+            ]
+        ),
+        ws=FakeWs(
+            registry=[
+                HAEntity(
+                    entity_id="sensor.dual_state",
+                    platform="template",
+                    area_id="",
+                    labels=["control_group"],
+                )
+            ]
+        ),
+    )
+
+    found = await discover_control_groups(api)  # type: ignore[arg-type]
+
+    assert found.groups[0].entities == ["light.dual", "switch.dual"]
 
 
 def test_groups_digest_stable_across_order() -> None:
@@ -167,3 +225,15 @@ def test_groups_digest_changes_with_membership() -> None:
         entities=["light.b"],
     )
     assert groups_digest([one]) != groups_digest([one, two])
+
+
+def test_groups_digest_includes_uncontrolled() -> None:
+    """Uncontrolled helper list changes the discovery fingerprint."""
+    one = ControlGroupOptions(
+        id="a",
+        src_entity="sensor.a_state",
+        entities=["light.a"],
+    )
+    base = groups_digest([one], uncontrolled=[])
+    with_orphan = groups_digest([one], uncontrolled=["sensor.orphan_state"])
+    assert base != with_orphan

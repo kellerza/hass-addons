@@ -87,10 +87,19 @@ class AddonState:
 
     async def apply_discovered_groups(self, groups: list[ControlGroupOptions]) -> None:
         """Log and hot-apply when discovered helpers or targets change."""
-        digest = groups_digest(groups)
+        digest = groups_digest(
+            groups,
+            uncontrolled=API.opt.uncontrolled_helpers,
+        )
         if digest == self.groups_digest:
             return
-        log_groups_table(groups, digest)
+        mode_by_id = {cg.opt.id: cg.mode for cg in self.cgs}
+        log_groups_table(
+            groups,
+            digest,
+            uncontrolled=API.opt.uncontrolled_helpers,
+            mode_by_id=mode_by_id,
+        )
         self.groups_digest = digest
 
         old_by_id = {cg.opt.id: cg for cg in self.cgs}

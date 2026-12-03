@@ -18,10 +18,16 @@ async def main_loop() -> int:
     API.opt = Options()
     await API.opt.init_addon()
     await API.opt.discover_groups()
-    STATE.groups_digest = groups_digest(API.opt.groups)
-    log_groups_table(API.opt.groups, STATE.groups_digest)
-
     OPT_FILE.load_file()
+    STATE.groups_digest = groups_digest(
+        API.opt.groups,
+        uncontrolled=API.opt.uncontrolled_helpers,
+    )
+    log_groups_table(
+        API.opt.groups,
+        STATE.groups_digest,
+        uncontrolled=API.opt.uncontrolled_helpers,
+    )
 
     STATE.cgs = [CGroupBridge(opt=g) for g in API.opt.groups]
 

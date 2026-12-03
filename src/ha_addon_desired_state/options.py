@@ -20,6 +20,7 @@ class Options(MQTTOptions):
 
     name: str = ""
     groups: list[ControlGroupOptions] = field(default_factory=list)
+    uncontrolled_helpers: list[str] = field(default_factory=list)
     ha_prefix: str = "cgroup"
     ha_api_url: str = ""
     ha_api_token: str = ""
@@ -33,7 +34,9 @@ class Options(MQTTOptions):
 
     async def discover_groups(self) -> None:
         """Discover groups."""
-        self.groups = await discover_control_groups(API)
+        found = await discover_control_groups(API)
+        self.groups = found.groups
+        self.uncontrolled_helpers = found.uncontrolled_helpers
 
         ids = [g.id for g in self.groups]
         if "" in ids:  # check empty IDs
