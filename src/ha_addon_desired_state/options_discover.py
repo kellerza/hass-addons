@@ -133,7 +133,9 @@ def _resolve_control_targets(
     return [e for e in cand if e in state_map]
 
 
-def _to_group(state: HAState, state_map: dict[str, HAState]) -> ControlGroupOptions | None:
+def _to_group(
+    state: HAState, state_map: dict[str, HAState]
+) -> ControlGroupOptions | None:
     """Convert a helper state to a control-group option object."""
     _, _, raw_id = state.entity_id.partition(".")
     raw_id = raw_id.strip()
@@ -192,16 +194,14 @@ def groups_digest(
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
-def _mode_for_group(
-    group_id: str, mode_by_id: dict[str, str] | None = None
-) -> str:
+def _mode_for_group(group_id: str, mode_by_id: dict[str, str] | None = None) -> str:
     """Resolve persisted or runtime mode for a control group."""
     if mode_by_id and group_id in mode_by_id:
         return mode_by_id[group_id]
 
-    fo = OPT_FILE.groups.get(group_id)
-    if fo and fo.mode:
-        return fo.mode
+    gid = OPT_FILE.groups.get(group_id)
+    if gid and gid.mode:
+        return gid.mode
     return DEFAULT_MODE
 
 
@@ -237,7 +237,6 @@ def log_groups_table(
             )
             orphan_table.add_row([src, expected])
         parts.append(
-            "Tagged helpers with no controllable entity:\n"
-            + orphan_table.get_string()
+            "Tagged helpers with no controllable entity:\n" + orphan_table.get_string()
         )
     _LOG.info("\n".join(parts))
