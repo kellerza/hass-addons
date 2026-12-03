@@ -2,7 +2,7 @@
 name: Control group add-on
 description: Deprecated — install Desired state (hass-addon-desired-state) instead
 stage: deprecated
-version: "aaae9bf"
+version: "e9e4b1e"
 slug: hass-addon-control-group
 image: ghcr.io/kellerza/hass-addon-control-group
 url: https://github.com/kellerza/hass-addons
