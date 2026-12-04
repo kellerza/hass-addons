@@ -177,6 +177,7 @@ movement step, the second `or n` covers the case when there is no last_changed s
 with debugging, if you have the wrong entity name it will always be true. The side effect is that it
 will also trigger this particular motion when you restart Home Assistant. If you don't like this use
 `or 0` instead of `or n`. Not having `or <some-default>` will raise an error when it's unavailable.
+A reconnect rewrites `last_changed` as well; see [Device reconnects](#device-reconnects).
 
 #### Time based
 
@@ -244,24 +245,31 @@ Or combine with darkness and motion:
 #### Device reconnects
 
 A node that drops off the API rewrites `last_changed` on its entities, so a timeout that only
-watches that timestamp treats the reconnect as a real press. Pair the watched entity with the device
-status sensor. Count the change only when the status last changed at least 30 seconds earlier:
+watches that timestamp treats the reconnect as a real press. The entities on one device update a few
+milliseconds apart, so two checks are needed.
+
+While the entity is `unavailable` or `unknown`, ignore it. That is the state that just moved
+`last_changed`. A companion status sensor often still shows the previous change on that render, so a
+timestamp comparison still looks like a press. Require the watched state to be `on` or `off`:
 
 ```jinja
 {%- set n = as_timestamp(now()) -%}
+{%- set sw = states("binary_sensor.tv_switch_1") -%}
 {%- set btntv = int(n-(as_timestamp(states.binary_sensor.tv_switch_1.last_changed) or n)) -%}
 {%- set tvstatus = int(n-(as_timestamp(states.binary_sensor.tv_status.last_changed) or n)) -%}
 
-{%- if btntv<300 and tvstatus>(btntv+30) -%}
+{%- if sw in ["on", "off"] and btntv<300 and tvstatus>(btntv+30) -%}
   on,BTNTV
 {%- else -%}
   off
 {%- endif -%}
 ```
 
-`tvstatus>(btntv+30)` fails when both timestamps move together. A real press while the device has
-been online keeps `tvstatus` large and still fires. The same check on a garage wall switch uses
-`binary_sensor.garage0_status` beside `binary_sensor.garage0_switch_1`. Alarm zones stay on
+`sw in ["on", "off"]` is the unavailability test. When the node comes back, the switch state is
+`off` again and `last_changed` is new, so that test passes. `tvstatus>(btntv+30)` rejects that
+return, because the status sensor moved in the same reconnect. A real press while the device has
+been online keeps `tvstatus` large and still fires. The same pair on a garage wall switch is
+`binary_sensor.garage0_switch_1` and `binary_sensor.garage0_status`. Alarm zones stay on
 `last_changed` alone; they live on the alarm panel.
 
 ## Full Examples
