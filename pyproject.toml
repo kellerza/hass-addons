@@ -24,7 +24,7 @@ dependencies = [
   "mqtt-entity[options]>=1.2.8",
   "prettytable>=3.19",
 ]
-optional-dependencies.hidapi = [ "hidapi==0.15" ]
+optional-dependencies.hidapi = [ "hidapi==0.16.0" ]
 
 [dependency-groups]
 dev = [
